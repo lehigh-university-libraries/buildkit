@@ -15,8 +15,8 @@ cd "$TMP_DIR"
 
 cat > input.pdf
 
-# split pdf into PNG files
-magick input.pdf page-%d.png > /dev/null 2>&1
+# Match Tesseract's DPI to preserve the source PDF's page dimensions.
+magick -density 300 input.pdf page-%d.png > /dev/null 2>&1
 
 # add OCR to each PNG
 for i in page-*.png; do
