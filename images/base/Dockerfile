@@ -40,13 +40,13 @@ ARG \
   # renovate: datasource=repology depName=alpine_3_24/netcat-openbsd
   NETCAT_OPENBSD_VERSION=1.234.1-r0 \
   # renovate: datasource=repology depName=alpine_3_24/openssl
-  OPENSSL_VERSION=3.5.9-r1 \
+  OPENSSL_VERSION=3.5.10-r0 \
   # renovate: datasource=repology depName=alpine_3_24/patch
   PATCH_VERSION=2.8.1-r0 \
   # renovate: datasource=repology depName=alpine_3_24/procps-ng
   PROCPS_VERSION=4.0.6-r0 \
   # renovate: datasource=repology depName=alpine_3_24/shadow
-  SHADOW_VERSION=4.18.0-r1 \
+  SHADOW_VERSION=4.20.4-r0 \
   # renovate: datasource=repology depName=alpine_3_24/tar
   TAR_VERSION=1.35-r5 \
   # renovate: datasource=repology depName=alpine_3_24/util-linux
