@@ -8,7 +8,7 @@ canonical hOCR export.
 Set `SCRIBE_API_URL` to the Scribe Connect API base URL,
 `SCRIBE_API_TOKEN` to a workspace-scoped API key, and
 `SCRIBE_WORKSPACE_ID` to that key's workspace ID. The API key needs
-`items:create`, `items:write`, `transcription:read`, and `annotations:read`
+`items:create`, `items:read`, `items:write`, `transcription:read`, and `annotations:read`
 scopes.
 
 For Kubernetes, create the API-key secret before applying the deployment:
@@ -72,6 +72,9 @@ The fourth command argument is a numeric Scribe context ID. Positive
 IDs are passed as `StartUploadBatch.contextId`; `0` uses automatic
 selection. The Drupal action exposes this as **Scribe processing context ID**
 and persists it with the ingest operation. Keep it unchanged on retries, and
-use the shared node hOCR derivative for all context actions. A new completed
-run supersedes the previous association; context cannot change during a pending run.
-The signed callback also includes the context ID for Drupal to verify.
+use the shared node hOCR derivative for all context actions. For an existing
+image, Drupal sends a reprocessing marker and reserves its expected revision
+before work starts. The command reuses the existing Scribe item and image; the
+same resolved context is a no-op. Context cannot change during a pending run.
+Deploy this worker before the Drupal update. Older workers reject the marked
+context so they cannot accidentally create a duplicate item.

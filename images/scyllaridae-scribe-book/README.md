@@ -29,7 +29,7 @@ verified request JWT, and is used only for the Islandora PDF upload.
 
 Requests must use a node under the configured Islandora HTTPS origin.
 Manifest and painting image access are anonymous. Models and context IDs are
-server capabilities; the action must choose a positive existing context.
+server capabilities; context 0 selects a context automatically per page.
 
 Unchanged painting/membership reuses the active item. Signed callbacks persist
 fixed reprocess revisions before requesting work, fence superseded operations,

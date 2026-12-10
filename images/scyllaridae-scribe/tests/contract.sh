@@ -28,8 +28,10 @@ while (($#)); do
 done
 case "$url" in
   */StartUploadBatch)
+    [[ ${TEST_REPROCESS:-0} == 0 ]]
     jq -e '.metadata | fromjson | .external_identifier == "1234"' "$request" > /dev/null
     if [[ -n ${TEST_TITLE:-} ]]; then jq -e --arg title "$TEST_TITLE" '.metadata | fromjson | .title == $title' "$request" > /dev/null; fi
+    if [[ ${TEST_CATALOG:-0} == 1 ]]; then jq -e '.metadata | fromjson | .["catalog.language"] == "lat" and .["catalog.genre"] == "http://vocab.getty.edu/aat/300026656"' "$request" > /dev/null; fi
     jq -e --arg op "$TEST_OPERATION" --arg ref "$TEST_REFERENCE" '.batchId == $op and .externalReferenceId == $ref and .name == "1234" and (.files[0].contentSha256 | length) == 64' "$request" >/dev/null
     if [[ ${TEST_EXPECT_JPEG:-0} == 1 ]]; then
       jq -e '.files[0].filename | endswith(".jpg")' "$request" >/dev/null
@@ -47,10 +49,33 @@ case "$url" in
     printf '{"image":{"id":"7"},"transcriptionJobId":"9"}' > "$output" ;;
   */GetTranscriptionJob) printf '{"job":{"status":"TRANSCRIPTION_JOB_STATUS_COMPLETED"}}' > "$output" ;;
   */GetAnnotationPage) printf '{"revision":"3"}' > "$output" ;;
+  */GetItem) printf '{"item":{"id":"item-1","externalReferenceId":"%s","images":[{"id":"7"}]}}' "$TEST_REFERENCE" > "$output" ;;
+  */ListTranscriptionJobs) printf '{"jobs":[{"contextId":"%s"}]}' "${TEST_LAST_CONTEXT:-11}" > "$output" ;;
+  */ReprocessItemImage)
+    jq -e --arg context "${TEST_REQUESTED_CONTEXT:-55}" '.itemImageId == "7" and .expectedRevision == "3" and .contextId == $context and .skipIfSameContext' "$request" > /dev/null
+    if [[ ${TEST_NOOP:-false} == true ]]; then
+      printf '{"unchanged":true,"itemImageId":"7","contextId":"55"}' > "$output"
+    else
+      printf called > "$TEST_REPROCESS_FILE"
+      printf '{"transcriptionJobId":"9","itemImageId":"7","contextId":"55"}' > "$output"
+    fi ;;
   */ExportAnnotationPage)
     jq -e '.itemImageId == "7" and .expectedRevision == "3" and .format == "ANNOTATION_EXPORT_FORMAT_HOCR"' "$request" >/dev/null
     printf '{"content":"PGh0bWw+cHVibGlzaGVkPC9odG1sPg=="}' > "$output" ;;
   */correlation)
+    if jq -e 'has("phase")' "$request" > /dev/null; then
+      jq -e --arg op "$TEST_OPERATION" --arg ref "$TEST_REFERENCE" --argjson context "${TEST_REQUESTED_CONTEXT:-55}" '.operationId == $op and .externalReferenceId == $ref and .workspaceId == 42 and .nodeId == 1234 and .contextId == $context' "$request" > /dev/null
+      expected=$({ printf '%s.' "$timestamp"; cat "$request"; } | openssl dgst -sha256 -hmac "$ISLANDORA_SCRIBE_CORRELATION_SECRET" -r | cut -d ' ' -f 1)
+      [[ "$signature" == "v1=$expected" ]]
+      case $(jq -r .phase "$request") in
+        plan) printf '{"itemId":"item-1","itemImageId":7,"expectedRevision":0,"resolvedContextId":0,"complete":false}' > "$output" ;;
+        prepare) jq -e --argjson context "${TEST_REQUESTED_CONTEXT:-55}" '.revision == 3 and .resolvedContextId == $context' "$request" > /dev/null; jq -n --argjson context "${TEST_REQUESTED_CONTEXT:-55}" '{expectedRevision:3,resolvedContextId:$context}' > "$output" ;;
+        finish) jq -e --argjson noop "${TEST_NOOP:-false}" '.noop == $noop' "$request" > /dev/null; printf '{}' > "$output" ;;
+        *) exit 1 ;;
+      esac
+      printf 200
+      exit
+    fi
     jq -e --arg op "$TEST_OPERATION" --arg ref "$TEST_REFERENCE" '.operationId == $op and .externalReferenceId == $ref and .workspaceId == 42 and .itemId == "item-1" and .itemImageId == 7' "$request" >/dev/null
     jq -e --arg context "${TEST_CONTEXT:-0}" '.contextId == $context' "$request" >/dev/null
     expected=$({ printf '%s.' "$timestamp"; cat "$request"; } | openssl dgst -sha256 -hmac "$ISLANDORA_SCRIBE_CORRELATION_SECRET" -r | cut -d ' ' -f 1)
@@ -67,10 +92,29 @@ for _ in 1 2; do
   printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" 0 1234 > "$TASK_TMP/hocr"
   [[ $(cat "$TASK_TMP/hocr") == '<html>published</html>' ]]
 done
+export TEST_REPROCESS=1 TEST_REPROCESS_FILE="$TASK_TMP/reprocessed"
+printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" r55 1234 '' reprocess > "$TASK_TMP/hocr"
+[[ $(cat "$TASK_TMP/hocr") == '<html></html>' && -f "$TEST_REPROCESS_FILE" ]]
+rm "$TEST_REPROCESS_FILE"
+export TEST_LAST_CONTEXT=55 TEST_NOOP=true
+printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" r55 1234 '' reprocess > "$TASK_TMP/hocr"
+[[ $(cat "$TASK_TMP/hocr") == '<html></html>' && ! -f "$TEST_REPROCESS_FILE" ]]
+export TEST_REQUESTED_CONTEXT=0
+printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" r0 1234 '' reprocess > "$TASK_TMP/hocr"
+[[ $(cat "$TASK_TMP/hocr") == '<html></html>' && ! -f "$TEST_REPROCESS_FILE" ]]
+unset TEST_NOOP
+printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" r0 1234 '' reprocess > "$TASK_TMP/hocr"
+[[ $(cat "$TASK_TMP/hocr") == '<html></html>' && -f "$TEST_REPROCESS_FILE" ]]
+unset TEST_REQUESTED_CONTEXT
+unset TEST_REPROCESS TEST_REPROCESS_FILE TEST_LAST_CONTEXT TEST_NOOP
 export TEST_TITLE="Codex \"Nicholas\"; \$(do-not-run)"
 metadata=$(jq -cn --arg title "$TEST_TITLE" '{external_identifier:"1234",title:$title}' | base64 | tr -d '\n')
 printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" 0 1234 "$metadata" > "$TASK_TMP/hocr"
 unset TEST_TITLE
+export TEST_CATALOG=1
+metadata=$(jq -cn '{external_identifier:"1234",title:"Book", "catalog.language":"lat", "catalog.genre":"http://vocab.getty.edu/aat/300026656"}' | base64 | tr -d '\n')
+printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" 0 1234 "$metadata" > "$TASK_TMP/hocr"
+unset TEST_CATALOG
 for metadata in invalid 'eyJleHRlcm5hbF9pZGVudGlmaWVyIjoiOTk5IiwidGl0bGUiOiJ0aXRsZSJ9'; do
   if printf image | bash "$SCRIBE_COMMAND" png "$TEST_OPERATION" "$TEST_REFERENCE" 0 1234 "$metadata" > /dev/null 2>&1; then exit 1; fi
 done

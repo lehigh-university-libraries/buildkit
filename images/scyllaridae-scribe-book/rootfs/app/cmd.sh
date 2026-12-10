@@ -18,7 +18,7 @@ fi
 if (( ${#ISLANDORA_SCRIBE_CORRELATION_SECRET} < 32 || ${#ISLANDORA_SCRIBE_CORRELATION_SECRET} > 1024 )); then exit 1; fi
 ISLANDORA_ORIGIN=${ISLANDORA_SCRIBE_CORRELATION_URL%/islandora-scribe/correlation}
 NID=${NODE_URL#"$ISLANDORA_ORIGIN/node/"}
-if [[ ! "$NID" =~ ^[1-9][0-9]{0,18}$ || "$NODE_URL" != "$ISLANDORA_ORIGIN/node/$NID" || ( "$MODE" == transcribe && "$CONTEXT_ID" == 0 ) ]]; then
+if [[ ! "$NID" =~ ^[1-9][0-9]{0,18}$ || "$NODE_URL" != "$ISLANDORA_ORIGIN/node/$NID" ]]; then
   printf 'Book node must belong to the configured Islandora origin.\n' >&2
   exit 1
 fi

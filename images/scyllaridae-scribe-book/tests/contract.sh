@@ -43,12 +43,12 @@ case "$url" in
     case $(jq -r .phase "$input") in
       plan)
         item=; signature=; active=
-        if [[ ${BOOK_REUSE:-0} == 1 || $(jq -r .contextId "$input") == 0 ]]; then item=book-item; signature=$BOOK_SIGNATURE; fi
+        if [[ ${BOOK_REUSE:-0} == 1 || $(jq -r .contextId "$input") == 0 ]]; then item=book-item; signature=${BOOK_PREVIOUS_SIGNATURE:-$BOOK_SIGNATURE}; fi
         jq -n --arg item "$item" --arg signature "$signature" --arg active "$active" \
           '{name:"Book",externalReferenceId:"book-uuid",itemId:$item,sourceSignature:$signature,operationId:$active,uploadUrl:"https://islandora.example/node/100/media/document/5",fileUri:"private://derivatives/2026/10/pc/100.pdf"}' > "$output" ;;
       correlate)
         jq -e '.itemId == "book-item" and .images[0].id == 7' "$input" > /dev/null
-        jq '{reprocess:[.images[]|{id,revision}]}' "$input" > "$output"
+        jq '{reprocess:[.images[]|{id,revision:(if .reprocess == false then 0 else .revision end)}]}' "$input" > "$output"
         if [[ ${BOOK_REJECT_CORRELATION:-0} == 1 ]]; then status=503; fi ;;
       reconcile)
         jq -e '.pages == [{id:7,revision:3}]' "$input" > /dev/null
@@ -63,9 +63,13 @@ case "$url" in
         jq -e '(.metadata | fromjson) == {external_identifier:"100",title:"Book"}' "$input" > /dev/null
         jq -e '.name == "100" and .ignoreExistingOcr and .contextId == "55" and .externalReferenceId == "book-uuid" and .manifestUrl == "https://islandora.example/node/100/book-manifest" and .idempotencyKey == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' "$input" > /dev/null ;;
       */ReprocessItemImage)
-        jq -e '.itemImageId == "7" and .expectedRevision == "3" and .contextId == "55"' "$input" > /dev/null
+        jq -e --arg context "${BOOK_CONTEXT:-55}" '.itemImageId == "7" and .expectedRevision == "3" and .contextId == $context and .skipIfSameContext' "$input" > /dev/null
+        touch "$BOOK_TEST_DIR/reprocessed"
         printf '{}' > "$output"; printf 200; exit ;;
-      */ListTranscriptionJobs) printf '{"jobs":[{"status":"TRANSCRIPTION_JOB_STATUS_COMPLETED"}]}' > "$output"; printf 200; exit ;;
+      */ListTranscriptionJobs)
+        previous_status=${BOOK_PREVIOUS_STATUS:-TRANSCRIPTION_JOB_STATUS_COMPLETED}
+        if [[ -f "$BOOK_TEST_DIR/reprocessed" ]]; then previous_status=TRANSCRIPTION_JOB_STATUS_COMPLETED; fi
+        jq -n --arg context "${BOOK_PREVIOUS_CONTEXT:-44}" --arg status "$previous_status" '{jobs:[{status:$status,contextId:$context}]}' > "$output"; printf 200; exit ;;
       */GetAnnotationPage) printf '{"revision":"3"}' > "$output"; printf 200; exit ;;
       */PrepareItemExport)
         jq -e '.expectedRevisions == [{itemImageId:"7",revision:"3"}] and .format == "ANNOTATION_EXPORT_FORMAT_PDF"' "$input" > /dev/null
@@ -90,8 +94,18 @@ for _ in 1 2; do
   bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 | grep -qx OK
   BOOK_REUSE=1 bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 | grep -qx OK
 done
+before=$(grep -c '/ReprocessItemImage$' "$TASK_TEST/requests")
+BOOK_REUSE=1 BOOK_PREVIOUS_CONTEXT=55 bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 | grep -qx OK
+[[ $(grep -c '/ReprocessItemImage$' "$TASK_TEST/requests") == "$before" ]]
+rm -f "$TASK_TEST/reprocessed"
+BOOK_REUSE=1 BOOK_PREVIOUS_CONTEXT=55 BOOK_PREVIOUS_STATUS=TRANSCRIPTION_JOB_STATUS_FAILED bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 | grep -qx OK
+[[ $(grep -c '/ReprocessItemImage$' "$TASK_TEST/requests") -gt "$before" ]]
+BOOK_REUSE=1 BOOK_CONTEXT=0 bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 0 | grep -qx OK
 bash "$COMMAND" https://islandora.example/node/100 pdf "$OPERATION" 0 | grep -qx OK
 BOOK_MANIFEST_STATUS=403 bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 | grep -qx Rejected
+before=$(grep -c '/ImportManifest$' "$TASK_TEST/requests")
+BOOK_REUSE=1 BOOK_PREVIOUS_SIGNATURE=different bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 | grep -qx Rejected
+[[ $(grep -c '/ImportManifest$' "$TASK_TEST/requests") == "$before" ]]
 if BOOK_MANIFEST_STATUS=503 bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 2> "$TASK_TEST/error"; then exit 1; fi
 grep -qx 'Book service temporarily unavailable (islandora:manifest, HTTP 503).' "$TASK_TEST/error"
 if BOOK_REJECT_CORRELATION=1 bash "$COMMAND" https://islandora.example/node/100 transcribe "$OPERATION" 55 2> "$TASK_TEST/error"; then exit 1; fi
