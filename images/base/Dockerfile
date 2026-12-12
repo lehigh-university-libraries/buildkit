@@ -54,7 +54,7 @@ ARG \
   # renovate: datasource=repology depName=alpine_3_24/wget
   WGET_VERSION=1.25.0-r3 \
   # renovate: datasource=repology depName=alpine_3_24/xz
-  XZ_VERSION=5.8.4-r0 \
+  XZ_VERSION=5.8.5-r0 \
   # renovate: datasource=repology depName=alpine_3_24/yq-go
   YQ_VERSION=4.53.3-r2
 
