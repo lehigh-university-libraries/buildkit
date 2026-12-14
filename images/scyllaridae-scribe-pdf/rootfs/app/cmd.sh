@@ -109,7 +109,10 @@ for ((page=1; page<=pages; page++)); do
   rpc ItemService/UploadItemImage "$work/request.json" "$work/upload.json"
   jq -ce '{imageId:(.image.id|tostring),jobId:(.transcriptionJobId|tostring)} | select(.imageId != "0" and .jobId != "0")' "$work/upload.json" >> "$work/jobs.jsonl"
 done
+page=0
 while IFS= read -r record; do
+  page=$((page+1))
+  image=$(jq -er '.imageId | select(test("^[1-9][0-9]*$"))' <<< "$record")
   job=$(jq -r .jobId <<< "$record")
   for ((attempt=0; attempt<7200; attempt++)); do
     jq -n --arg id "$job" '{jobId:$id}' > "$work/request.json"
@@ -117,7 +120,21 @@ while IFS= read -r record; do
     status=$(jq -r '.job.status' "$work/job.json")
     case "$status" in
       TRANSCRIPTION_JOB_STATUS_COMPLETED|3) break ;;
-      TRANSCRIPTION_JOB_STATUS_FAILED|TRANSCRIPTION_JOB_STATUS_CANCELED|TRANSCRIPTION_JOB_STATUS_SUPERSEDED|4|5|6) printf 'Page transcription failed.\n' >&2; exit 1 ;;
+      TRANSCRIPTION_JOB_STATUS_FAILED|TRANSCRIPTION_JOB_STATUS_CANCELED|TRANSCRIPTION_JOB_STATUS_SUPERSEDED|4|5|6)
+        # Upload retries return the original job ID. A retry in the editor
+        # creates a separate job for this same image, listed newest first.
+        jq -n --arg image "$image" '{itemImageId:$image,pageSize:1}' > "$work/request.json"
+        rpc TranscriptionService/ListTranscriptionJobs "$work/request.json" "$work/latest.json"
+        if latest=$(jq -er --arg image "$image" --arg job "$job" '
+          .jobs[0] | select(.itemImageId == $image) | .id
+          | select(test("^[1-9][0-9]*$"))
+          | select([length, .] > [($job | length), $job])' "$work/latest.json"); then
+          job=$latest
+          continue
+        fi
+        jq -r --arg page "$page" --arg image "$image" --arg job "$job" \
+          '.job | "Page transcription failed: page=\($page) image=\($image) job=\($job) context=\(.contextId // 0) status=\(.status) reason=\((.errorMessage // "unavailable")[0:256] | @json)"' "$work/job.json" >&2
+        exit 1 ;;
     esac
     sleep 2
   done

@@ -59,7 +59,16 @@ case "$url" in
   */UploadItemImage)
     seq=$(jq -r .sequence "$input")
     jq -n --arg id "$seq" '{image:{id:$id},transcriptionJobId:$id}' > "$output" ;;
-  */GetTranscriptionJob) printf '{"job":{"status":"TRANSCRIPTION_JOB_STATUS_COMPLETED"}}' > "$output" ;;
+  */ListTranscriptionJobs)
+    jq -e '.itemImageId == "2" and .pageSize == 1' "$input" >/dev/null
+    jq -n --arg id "${LATEST_JOB:-2}" --arg image "${LATEST_IMAGE:-2}" '{jobs:[{id:$id,itemImageId:$image}]}' > "$output" ;;
+  */GetTranscriptionJob)
+    if [[ -n "${FAIL_PAGE:-}" && $(jq -r .jobId "$input") == 2 ]]; then
+      printf '{"job":{"status":"TRANSCRIPTION_JOB_STATUS_FAILED","contextId":"10","errorMessage":"page transcription returned an incorrect line count"}}' > "$output"
+      printf 200
+      exit
+    fi
+    printf '{"job":{"status":"TRANSCRIPTION_JOB_STATUS_COMPLETED"}}' > "$output" ;;
   */GetItem) printf '{"item":{"images":[{"id":"1"},{"id":"2"}]},"annotationRevisions":[{"itemImageId":"1","revision":"1"},{"itemImageId":"2","revision":"1"}]}' > "$output" ;;
   */ExportAnnotationPage) printf '{"content":"PHNwYW4+aGk8L3NwYW4+"}' > "$output" ;;
   https://merge.example/assemble)
@@ -85,3 +94,17 @@ if printf '%%PDF-input' | bash "$script" https://preserve.example/node/1 8765432
   exit 1
 fi
 [[ ! -s "$dir/invalid.pdf" ]]
+
+# A failed batch job must only be replaced by a newer job on the same image.
+export FAIL_PAGE=1
+retry_pdf() {
+  printf '%%PDF-input' | bash "$script" https://preserve.example/node/1 12345678-1234-1234-1234-123456789abc "$metadata" > "$dir/result.pdf" 2>"$dir/error"
+}
+if retry_pdf; then exit 1; fi
+grep -q 'page=2 image=2 job=2 context=10 status=TRANSCRIPTION_JOB_STATUS_FAILED reason="page transcription returned an incorrect line count"' "$dir/error"
+export LATEST_JOB=10 LATEST_IMAGE=1
+if retry_pdf; then exit 1; fi
+[[ ! -s "$dir/result.pdf" ]]
+export LATEST_IMAGE=2
+retry_pdf
+[[ $(cat "$dir/result.pdf") == '%PDF-test' ]]
