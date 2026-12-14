@@ -54,7 +54,7 @@ rpc() {
     if [[ "$status" != 000 && "$status" != 429 && ! "$status" =~ ^5 && ( "$method" != ItemService/UploadItemImage || "$status" != 409 ) ]]; then break; fi
     if (( attempt < 5 )); then sleep "$((1 << (attempt - 1)))"; fi
   done
-  if [[ "$method" != ItemService/GetUploadBatch || "$status" != 404 ]]; then
+  if [[ "$method" != ItemService/StartUploadBatch || "$status" != 409 ]]; then
     printf 'Scribe request %s failed (HTTP %s).\n' "$method" "$status" >&2
   fi
   return 1
@@ -83,18 +83,21 @@ for ((page=1; page<=pages; page++)); do
   jq -cn --arg filename "img_$index.jpg" --arg size "$size" --arg digest "$digest" \
     '{filename:$filename,size:$size,contentSha256:$digest}' >> "$work/files.jsonl"
 done
-jq -n --arg batch "$batch" '{batchId:$batch}' > "$work/request.json"
-if rpc ItemService/GetUploadBatch "$work/request.json" "$work/start.json"; then
+# Only existing batches pass Scribe's workspace ownership check. Start is
+# idempotent, including when a previous response was lost.
+jq -n --arg batch "$batch" --arg node "$node" --arg source "$source" --slurpfile metadata "$work/metadata.json" \
+    '{batchId:$batch,name:($metadata[0].title // $node),metadata:($metadata[0]|tojson),externalReferenceId:$source,files:[inputs]}' "$work/files.jsonl" > "$work/request.json"
+if ! rpc ItemService/StartUploadBatch "$work/request.json" "$work/start.json"; then
+  # A catalog edit changes the request hash. Resume only if the source
+  # and ordered page digests still match the existing batch.
+  if [[ "${RPC_STATUS:-}" != 409 ]]; then exit 1; fi
+  jq -n --arg batch "$batch" '{batchId:$batch}' > "$work/request.json"
+  rpc ItemService/GetUploadBatch "$work/request.json" "$work/start.json"
   jq -se --slurpfile existing "$work/start.json" --arg source "$source" \
     '($existing[0].item.externalReferenceId == $source) and (map({filename, size:(.size|tostring), contentSha256}) == [$existing[0].batch.files[] | {filename, size:(.size|tostring), contentSha256}])' "$work/files.jsonl" >/dev/null || {
       printf 'The PDF source changed; refusing to replace an existing Scribe item.\n' >&2
       exit 1
     }
-else
-  if [[ "${RPC_STATUS:-}" != 404 ]]; then exit 1; fi
-  jq -n --arg batch "$batch" --arg node "$node" --arg source "$source" --slurpfile metadata "$work/metadata.json" \
-    '{batchId:$batch,name:($metadata[0].title // $node),metadata:($metadata[0]|tojson),externalReferenceId:$source,files:[inputs]}' "$work/files.jsonl" > "$work/request.json"
-  rpc ItemService/StartUploadBatch "$work/request.json" "$work/start.json"
 fi
 item=$(jq -er '.item.id | select(type == "string" and length > 0)' "$work/start.json")
 : > "$work/jobs.jsonl"

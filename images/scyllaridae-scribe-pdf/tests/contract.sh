@@ -33,21 +33,26 @@ while (($#)); do
 done
 case "$url" in
   */GetUploadBatch)
+    if [[ -f "$TEST_DIR/start.json" ]]; then
+      jq '{item:{id:"item-1",externalReferenceId:.externalReferenceId},batch:{files:.files}}' "$TEST_DIR/start.json" > "$output"
+      printf 200
+    else
+      printf '{}' > "$output"
+      printf 403
+    fi
+    exit ;;
+  */StartUploadBatch)
     if [[ ! -f "$TEST_DIR/retried" ]]; then
       : > "$TEST_DIR/retried"
       printf '{}' > "$output"
       printf 503
       exit
     fi
-    if [[ -f "$TEST_DIR/start.json" ]]; then
-      jq '{item:{id:"item-1",externalReferenceId:.externalReferenceId},batch:{files:.files}}' "$TEST_DIR/start.json" > "$output"
-      printf 200
-    else
+    if [[ -f "$TEST_DIR/start.json" ]] && ! cmp -s "$input" "$TEST_DIR/start.json"; then
       printf '{}' > "$output"
-      printf 404
+      printf 409
+      exit
     fi
-    exit ;;
-  */StartUploadBatch)
     jq -e '(.contextId // "0") == "0" and (.files | length == 2 and .[0].filename == "img_0.jpg" and .[1].filename == "img_1.jpg")' "$input" >/dev/null
     cp "$input" "$TEST_DIR/start.json"
     printf '{"item":{"id":"item-1"}}' > "$output" ;;
