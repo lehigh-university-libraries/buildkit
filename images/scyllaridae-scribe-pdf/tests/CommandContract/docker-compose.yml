@@ -1,0 +1,12 @@
+name: scyllaridae-scribe-pdf-contract
+services:
+  scyllaridae-scribe-pdf:
+    image: ${SCYLLARIDAE_SCRIBE_PDF:-lehighlts/scyllaridae-scribe-pdf:local}
+    environment:
+      SCRIBE_PDF_COMMAND: /app/cmd.sh
+    volumes:
+      - ../contract.sh:/tests/contract.sh:ro
+    command:
+      - /command/with-contenv
+      - bash
+      - /tests/contract.sh

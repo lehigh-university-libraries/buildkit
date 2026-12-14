@@ -35,6 +35,7 @@ IMAGES = [
   "scyllaridae-openai-htr",
   "scyllaridae-scribe",
   "scyllaridae-scribe-book",
+  "scyllaridae-scribe-pdf",
   "scyllaridae-ocrpdf",
   "scyllaridae-libreoffice",
   "scyllaridae-hls",
@@ -90,6 +91,7 @@ PUBLISHED_IMAGES = {
   "scyllaridae-openai-htr" = "scyllaridae-openai-htr"
   "scyllaridae-scribe" = "scyllaridae-scribe"
   "scyllaridae-scribe-book" = "scyllaridae-scribe-book"
+  "scyllaridae-scribe-pdf" = "scyllaridae-scribe-pdf"
   "scyllaridae-ocrpdf" = "scyllaridae-ocrpdf"
   "scyllaridae-libreoffice" = "scyllaridae-libreoffice"
   "scyllaridae-hls" = "scyllaridae-hls"
@@ -144,6 +146,7 @@ LOCAL_TAG_SUFFIXES = {
   "scyllaridae-openai-htr" = ""
   "scyllaridae-scribe" = ""
   "scyllaridae-scribe-book" = ""
+  "scyllaridae-scribe-pdf" = ""
   "scyllaridae-ocrpdf" = ""
   "scyllaridae-libreoffice" = ""
   "scyllaridae-hls" = ""
@@ -198,6 +201,7 @@ DEPENDENCIES = {
   "scyllaridae-openai-htr" = ["scyllaridae"]
   "scyllaridae-scribe" = ["scyllaridae"]
   "scyllaridae-scribe-book" = ["scyllaridae"]
+  "scyllaridae-scribe-pdf" = ["scyllaridae"]
   "scyllaridae-ocrpdf" = ["scyllaridae", "leptonica"]
   "scyllaridae-libreoffice" = ["scyllaridae"]
   "scyllaridae-hls" = ["scyllaridae"]
@@ -666,6 +670,11 @@ target "scyllaridae-openai-htr-common" {
 target "scyllaridae-scribe-common" {
   inherits = ["common"]
   context = context("scyllaridae-scribe")
+}
+
+target "scyllaridae-scribe-pdf-common" {
+  inherits = ["common"]
+  context = context("scyllaridae-scribe-pdf")
 }
 
 target "scyllaridae-pandoc-common" {
