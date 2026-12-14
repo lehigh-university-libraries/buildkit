@@ -60,11 +60,16 @@ case "$url" in
     seq=$(jq -r .sequence "$input")
     jq -n --arg id "$seq" '{image:{id:$id},transcriptionJobId:$id}' > "$output" ;;
   */ListTranscriptionJobs)
+    if [[ -n "${FAIL_ALL:-}" ]]; then
+      jq '{jobs:[{id:.itemImageId,itemImageId:.itemImageId}]}' "$input" > "$output"
+      printf 200
+      exit
+    fi
     jq -e '.itemImageId == "2" and .pageSize == 1' "$input" >/dev/null
     jq -n --arg id "${LATEST_JOB:-2}" --arg image "${LATEST_IMAGE:-2}" '{jobs:[{id:$id,itemImageId:$image}]}' > "$output" ;;
   */GetTranscriptionJob)
-    if [[ -n "${FAIL_PAGE:-}" && $(jq -r .jobId "$input") == 2 ]]; then
-      printf '{"job":{"status":"TRANSCRIPTION_JOB_STATUS_FAILED","contextId":"10","errorMessage":"page transcription returned an incorrect line count"}}' > "$output"
+    if [[ -n "${FAIL_ALL:-}" || -n "${FAIL_PAGE:-}" && $(jq -r .jobId "$input") == 2 ]]; then
+      printf '{"job":{"status":"%s","contextId":"10","errorMessage":"page transcription returned an incorrect line count"}}' "${FAILED_STATUS:-TRANSCRIPTION_JOB_STATUS_FAILED}" > "$output"
       printf 200
       exit
     fi
@@ -73,6 +78,7 @@ case "$url" in
   */ExportAnnotationPage) printf '{"content":"PHNwYW4+aGk8L3NwYW4+"}' > "$output" ;;
   https://merge.example/assemble)
     [[ $(tar -tf "$input" | tr '\n' ' ') == 'img_0.jpg img_0.hocr img_1.jpg img_1.hocr ' ]]
+    tar -xOf "$input" img_1.hocr > "$TEST_DIR/second.hocr"
     printf '%%PDF-test' > "$output" ;;
   *) exit 1 ;;
 esac
@@ -100,7 +106,8 @@ export FAIL_PAGE=1
 retry_pdf() {
   printf '%%PDF-input' | bash "$script" https://preserve.example/node/1 12345678-1234-1234-1234-123456789abc "$metadata" > "$dir/result.pdf" 2>"$dir/error"
 }
-if retry_pdf; then exit 1; fi
+retry_pdf
+grep -q ocr_page "$dir/second.hocr"
 grep -q 'page=2 image=2 job=2 context=10 status=TRANSCRIPTION_JOB_STATUS_FAILED reason="page transcription returned an incorrect line count"' "$dir/error"
 export LATEST_JOB=10 LATEST_IMAGE=1
 if retry_pdf; then exit 1; fi
@@ -108,3 +115,12 @@ if retry_pdf; then exit 1; fi
 export LATEST_IMAGE=2
 retry_pdf
 [[ $(cat "$dir/result.pdf") == '%PDF-test' ]]
+grep -q 'hi' "$dir/second.hocr"
+export LATEST_JOB=2 FAILED_STATUS=TRANSCRIPTION_JOB_STATUS_CANCELED
+if retry_pdf; then exit 1; fi
+[[ ! -s "$dir/result.pdf" ]]
+unset FAILED_STATUS
+export FAIL_ALL=1
+if retry_pdf; then exit 1; fi
+grep -q 'No page completed' "$dir/error"
+[[ ! -s "$dir/result.pdf" ]]

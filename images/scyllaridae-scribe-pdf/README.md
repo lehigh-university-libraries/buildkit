@@ -18,3 +18,10 @@ overwriting an existing Scribe item. The current Scribe upload API limits a
 batch to 1,000 pages and 2 GiB of rendered images.
 
 The command contract test uses mock services and requires no credentials.
+
+If a page job fails, the processor checks for a newer transcription of that
+image. Without a successful retry, it keeps the page image in order with an
+empty text layer and reports the failure on stderr. Reprocess that page in
+Scribe and rerun the PDF action to restore its OCR. Canceled or superseded
+jobs without a replacement stop assembly, as does a document where every
+page failed.

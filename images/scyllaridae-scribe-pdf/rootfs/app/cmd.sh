@@ -110,6 +110,7 @@ for ((page=1; page<=pages; page++)); do
   jq -ce '{imageId:(.image.id|tostring),jobId:(.transcriptionJobId|tostring)} | select(.imageId != "0" and .jobId != "0")' "$work/upload.json" >> "$work/jobs.jsonl"
 done
 page=0
+failed_pages=0
 while IFS= read -r record; do
   page=$((page+1))
   image=$(jq -er '.imageId | select(test("^[1-9][0-9]*$"))' <<< "$record")
@@ -125,27 +126,42 @@ while IFS= read -r record; do
         # creates a separate job for this same image, listed newest first.
         jq -n --arg image "$image" '{itemImageId:$image,pageSize:1}' > "$work/request.json"
         rpc TranscriptionService/ListTranscriptionJobs "$work/request.json" "$work/latest.json"
-        if latest=$(jq -er --arg image "$image" --arg job "$job" '
+        latest=$(jq -er --arg image "$image" --arg job "$job" '
           .jobs[0] | select(.itemImageId == $image) | .id
           | select(test("^[1-9][0-9]*$"))
-          | select([length, .] > [($job | length), $job])' "$work/latest.json"); then
+          | select([length, .] >= [($job | length), $job])' "$work/latest.json")
+        if [[ "$latest" != "$job" ]]; then
           job=$latest
           continue
         fi
         jq -r --arg page "$page" --arg image "$image" --arg job "$job" \
           '.job | "Page transcription failed: page=\($page) image=\($image) job=\($job) context=\(.contextId // 0) status=\(.status) reason=\((.errorMessage // "unavailable")[0:256] | @json)"' "$work/job.json" >&2
+        if [[ "$status" == TRANSCRIPTION_JOB_STATUS_FAILED || "$status" == 4 ]]; then
+          # Preserve the image and its position without inventing OCR.
+          printf '<html><body><div class="ocr_page"></div></body></html>\n' > "$work/img_$((page-1)).hocr"
+          failed_pages=$((failed_pages+1))
+          break
+        fi
         exit 1 ;;
     esac
     sleep 2
   done
   if (( attempt == 7200 )); then printf 'Page transcription timed out.\n' >&2; exit 1; fi
 done < "$work/jobs.jsonl"
+if (( failed_pages == pages )); then
+  printf 'No page completed transcription; refusing to replace the original PDF.\n' >&2
+  exit 1
+fi
 jq -n --arg item "$item" '{itemId:$item}' > "$work/request.json"
 rpc ItemService/GetItem "$work/request.json" "$work/item.json"
-jq -e --argjson pages "$pages" '(.item.images | length) == $pages and (.annotationRevisions | length) == $pages' "$work/item.json" >/dev/null
+jq -e --argjson pages "$pages" '(.item.images | length) == $pages' "$work/item.json" >/dev/null
 index=0
 while IFS= read -r record; do
   image=$(jq -r .imageId <<< "$record")
+  if [[ -f "$work/img_$index.hocr" ]]; then
+    index=$((index+1))
+    continue
+  fi
   revision=$(jq -er --arg image "$image" '[.annotationRevisions[] | select((.itemImageId|tostring) == $image) | .revision | tostring | select(test("^[1-9][0-9]*$"))] | if length == 1 then .[0] else error("missing revision") end' "$work/item.json")
   jq -n --arg id "$image" --arg revision "$revision" \
     '{itemImageId:$id,expectedRevision:$revision,format:"ANNOTATION_EXPORT_FORMAT_HOCR"}' > "$work/request.json"
