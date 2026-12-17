@@ -39,7 +39,7 @@ ARG \
     # renovate: datasource=repology depName=alpine_3_24/icu-data-full
     ICU_VERSION=78.1-r0 \
     # PHP is built from the vendored aport; ci/update-php.sh updates this pin.
-    SOFTWARE_VERSION=8.3.37-r0
+    SOFTWARE_VERSION=8.3.38-r0
 
 # Platform specific does require arch specific identifier.
 RUN --mount=type=bind,from=php-build,source=/home/builder/apks,target=/packages \
