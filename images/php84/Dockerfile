@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
-ARG SOFTWARE_VERSION=8.4.28-r6-alpine3.24
-FROM ghcr.io/libops/php:${SOFTWARE_VERSION}@sha256:9018341576b59c8938fd26c268ff3eb1e0d00ec0a24ba08365584c7330b90ebd AS php_packages
+ARG SOFTWARE_VERSION=8.4.29-r1-alpine3.24
+FROM ghcr.io/libops/php:${SOFTWARE_VERSION}@sha256:a48fc0c7e2b0ac5f32e6b4762574f9dcc85873a17e1d0b5902b1df3984763166 AS php_packages
 FROM base
 
 ARG TARGETARCH

@@ -4,6 +4,7 @@ FROM base
 WORKDIR /app
 
 RUN --mount=type=bind,from=python_packages,source=/packages,target=/packages \
+    apk add '!python3-ndbm' '!python3-pycache-pyc0' && \
     /packages/python314 && \
     python3 -c 'import bz2, ctypes, dbm.gnu, lzma, readline, sqlite3, ssl, uuid; assert __import__("sys").version_info[:2] == (3, 14)' && \
     create-service-user.sh --name pyapp /app && \
