@@ -21,6 +21,12 @@
   packageRules: [
     {
       matchManagers: ['dockerfile'],
+      matchPackageNames: ['alpine'],
+      matchFileNames: ['images/base/Dockerfile', 'images/leptonica/Dockerfile', 'images/php83/Dockerfile'],
+      allowedVersions: '/^3\\.24\\./',
+    },
+    {
+      matchManagers: ['dockerfile'],
       matchPackageNames: ['ghcr.io/libops/go'],
       matchFileNames: ['images/scyllaridae/Dockerfile'],
       versioning: 'loose',
