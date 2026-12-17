@@ -1,4 +1,4 @@
-FROM ghcr.io/libops/python:3.14.10-r4-alpine3.24@sha256:8fc608fa528275487fc14a2e6eaa5b9e26dcf2078631f2a151b57e87846fcb08 AS python_packages
+FROM ghcr.io/libops/python:3.14.11-r0-alpine3.24@sha256:92aa5507f320fc2fdd46ccbe3dd97f55179dd7aa987f2bd10fadccd8771c3fce AS python_packages
 FROM base
 
 WORKDIR /app
