@@ -18,11 +18,11 @@ ARG \
     # renovate: datasource=repology depName=alpine_3_24/poppler-utils
     POPPLER_VERSION=25.12.0-r1 \
     # renovate: datasource=custom.ojs depName=ojs
-    SOFTWARE_VERSION=3.5.0-6
+    SOFTWARE_VERSION=3.5.0-7
 
 ARG FILE=ojs-${SOFTWARE_VERSION}.tar.gz
 ARG URL=https://pkp.sfu.ca/ojs/download/${FILE}
-ARG SHA256="f5b85703b06e45cc82e56ef72b0a8f42a2f75237e5204dbd0146d9730a627c97"
+ARG SHA256="75bccc599229c203d7c27d841c5fdb44c1175c9f51b1c016524cda8f137cf70a"
 
 EXPOSE 80
 WORKDIR /var/www/ojs

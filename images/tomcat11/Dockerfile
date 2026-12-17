@@ -2,8 +2,8 @@ FROM java25
 
 ARG TARGETARCH
 # renovate: datasource=custom.apache-downloads depName=apache-tomcat11 packageName=tomcat/tomcat-11
-ARG SOFTWARE_VERSION=11.0.29
-ARG TOMCAT_FILE_SHA256="227dd22bb67bcc49431ce4f53cce230ee65859bf501daada293c794a9c9e72f3"
+ARG SOFTWARE_VERSION=11.0.30
+ARG TOMCAT_FILE_SHA256="254ffe90fbf244eab5190ba33536c08045aed4165c518dd25fd85eb71af6d486"
 
 EXPOSE 8080
 
