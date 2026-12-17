@@ -6,7 +6,7 @@ ARG \
     # renovate: datasource=repology depName=alpine_3_24/ffmpeg
     FFMPEG_VERSION=8.1.4-r0 \
     # renovate: datasource=repology depName=alpine_3_24/imagemagick
-    IMAGEMAGICK_VERSION=7.1.2.37-r0 \
+    IMAGEMAGICK_VERSION=7.1.2.38-r0 \
     # renovate: datasource=repology depName=alpine_3_24/vips
     VIPS_VERSION=8.18.2-r0
 
