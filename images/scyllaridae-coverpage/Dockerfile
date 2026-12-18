@@ -3,7 +3,7 @@ FROM pandoc/latex:3.14-ubuntu@sha256:c5c67780fcdd47551fbad99d450140efc6eb638535c
 
 ARG \
   # renovate: datasource=repology depName=ubuntu_24_04/curl
-  CURL_VERSION="8.5.0-2ubuntu10.16" \
+  CURL_VERSION="8.5.0-2ubuntu10.17" \
   # renovate: datasource=repology depName=ubuntu_24_04/bash
   BASH_VERSION="5.2.21-2ubuntu4" \
   # renovate: datasource=repology depName=ubuntu_24_04/ghostscript
