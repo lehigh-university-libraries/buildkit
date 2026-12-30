@@ -1,4 +1,4 @@
-FROM ghcr.io/libops/go:1.26.11-r6-alpine3.24@sha256:b86cc64d264588ceaa06b8984c716fa96991ceada485996d9d78c538a9fbe440 AS go_packages
+FROM ghcr.io/libops/go:1.26.12-r0-alpine3.24@sha256:3ce1e47088cc297eb03a08ccf89386ce081b17ba64ffc514a9165e5ea5053c19 AS go_packages
 FROM base AS builder
 
 WORKDIR /build
